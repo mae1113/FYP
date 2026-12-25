@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { onMounted } from 'vue'
-import { useSession } from '@/composables/useSession'
+import { useSession } from '../composables/useSession'
 import Header from '../components/Header.vue'
 import StageCard from '../components/StageCard.vue'
 
