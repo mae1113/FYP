@@ -1,8 +1,17 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { onMounted } from 'vue'
+import { useSession } from '../composables/useSession'
 
 const router = useRouter()
+
+const { API_BASE, sessionId, completedStages, initSession } = useSession()
+
+onMounted(async () => {
+  await initSession()
+  // Then run your fetch(`${API_BASE}/sessions/${sessionId.value}/...`) calls
+})
 
 // Filter tabs for Element Bank
 const categories = ['All', 'Matter', 'Affair', 'Relation']
@@ -87,10 +96,20 @@ const typeBadgeClass = (type) => {
   return 'text-sky-700 bg-sky-50'
 }
 
-const applyTransformation = () => {
+const applyTransformation = async () => {
   if (selectedElements.value.length === 0) return
-  conceptsCount.value += 1
-  // TODO: POST selectedElements + selectedRule to your Flask/Node backend
+  const res = await fetch(`${API_BASE}/sessions/${sessionId}/stage3/concepts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      elements: selectedElements.value,
+      rule: selectedRule.value,
+    }),
+  })
+  if (res.ok) {
+    const data = await res.json()
+    conceptsCount.value = data.count
+  }
 }
 </script>
 

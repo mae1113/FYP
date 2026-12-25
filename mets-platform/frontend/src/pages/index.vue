@@ -1,59 +1,16 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { onMounted } from 'vue'
+import { useSession } from '@/composables/useSession'
 
 const router = useRouter()
 
-// Tracks completed stages (swap with your API/store once backend is wired up)
-const completedStages = ref([])
-const demoMode = ref(false)
+const { API_BASE, sessionId, completedStages, initSession } = useSession()
 
-const stages = [
-  {
-    id: 'model',
-    step: 1,
-    badge: 'M',
-    label: 'STAGE 01',
-    title: 'Model',
-    description: 'Explore an example and understand how it works using matter, affair, and relation elements.',
-    cta: 'Play Model',
-    route: '/model',
-    badgeClass: 'bg-violet-100 text-violet-700',
-  },
-  {
-    id: 'extension',
-    step: 2,
-    badge: 'E',
-    label: 'STAGE 02',
-    title: 'Extension',
-    description: 'Build on an idea by adding new functions or features using extension analysis.',
-    cta: 'Play Extension',
-    route: '/extension',
-    badgeClass: 'bg-lime-100 text-lime-800',
-  },
-  {
-    id: 'transformation',
-    step: 3,
-    badge: 'T',
-    label: 'STAGE 03',
-    title: 'Transformation',
-    description: 'Turn extended ideas into new product or service concepts with AI and 3D previews.',
-    cta: 'Play Transformation',
-    route: '/transformation',
-    badgeClass: 'bg-amber-100 text-amber-800',
-  },
-  {
-    id: 'selection',
-    step: 4,
-    badge: 'S',
-    label: 'STAGE 04',
-    title: 'Selection',
-    description: 'Evaluate your concepts against criteria and choose the strongest solution.',
-    cta: 'Play Selection',
-    route: '/selection',
-    badgeClass: 'bg-sky-100 text-sky-800',
-  },
-]
+onMounted(async () => {
+  await initSession()
+})
 
 const isUnlocked = (step) => {
   if (demoMode.value || step === 1) return true

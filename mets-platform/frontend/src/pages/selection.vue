@@ -1,8 +1,16 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { onMounted } from 'vue'
+import { useSession } from '../composables/useSession'
 
 const router = useRouter()
+const { API_BASE, sessionId, completedStages, initSession } = useSession()
+
+onMounted(async () => {
+  await initSession()
+  // Then run your fetch(`${API_BASE}/sessions/${sessionId.value}/...`) calls
+})
 
 // Evaluation criteria (weights sum to 100%)
 const criteria = [

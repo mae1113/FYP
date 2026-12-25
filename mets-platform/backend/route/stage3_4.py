@@ -1,13 +1,15 @@
 import os
+from flask import Blueprint, request, jsonify
 import uuid
 from datetime import datetime
-from flask import Blueprint, request, jsonify
+from store import get_session
 
-stage3_4_bp = Blueprint("stage3_4", __name__, url_prefix="/api")
-
-# Temporary in-memory store (replace with PostgreSQL queries in production)
+# Shared in-memory store (later replace functions with PostgreSQL queries)
 SESSIONS = {
     "demo": {
+        "sessionId": "demo",
+        "createdAt": "2026-12-25T00:00:00Z",
+        "stage1_model": None,
         "stage2_elements": [
             {"id": "el-1", "type": "Matter", "title": "Recycled PETG", "description": "Renewable material"},
             {"id": "el-2", "type": "Affair", "title": "Fold to store", "description": "Space-saving action"},
@@ -28,23 +30,43 @@ SESSIONS = {
     }
 }
 
-WEIGHTS = {"feasibility": 0.35, "novelty": 0.30, "impact": 0.35}
 
-
-def get_session(session_id: str):
-    if session_id not in SESSIONS:
-        SESSIONS[session_id] = {
-            "stage2_elements": [],
-            "stage3_concepts": [],
-            "stage4_selection": None,
-        }
+def create_session() -> dict:
+    session_id = f"mets-{uuid.uuid4().hex[:8]}"
+    SESSIONS[session_id] = {
+        "sessionId": session_id,
+        "createdAt": datetime.utcnow().isoformat() + "Z",
+        "stage1_model": None,
+        "stage2_elements": [],
+        "stage3_concepts": [],
+        "stage4_selection": None,
+    }
     return SESSIONS[session_id]
 
+
+def get_session(session_id: str) -> dict | None:
+    return SESSIONS.get(session_id)
+
+
+def get_completed_stages(session: dict) -> list[int]:
+    completed = []
+    if session.get("stage1_model"):
+        completed.append(1)
+    if session.get("stage2_elements"):
+        completed.append(2)
+    if session.get("stage3_concepts"):
+        completed.append(3)
+    if session.get("stage4_selection"):
+        completed.append(4)
+    return completed
+
+stage3_4_bp = Blueprint("stage3_4", __name__, url_prefix="/api")
+
+WEIGHTS = {"feasibility": 0.35, "novelty": 0.30, "impact": 0.35}
 
 def calculate_weighted_score(scores: dict) -> int:
     total = sum((scores.get(k, 0) / 5.0) * w for k, w in WEIGHTS.items())
     return round(total * 100)
-
 
 # ---------------------------------------------------------
 # Stage 03 · Transformation endpoints
