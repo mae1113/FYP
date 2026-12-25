@@ -80,19 +80,7 @@ const finalizeSelection = () => {
 <template>
   <div class="min-h-screen bg-[#f6f7fb] text-gray-900 flex flex-col">
     <!-- Top Header -->
-    <header class="bg-white border-b border-gray-200/80">
-      <div class="max-w-6xl mx-auto px-6 py-4 flex items-center gap-4">
-        <button
-          type="button"
-          @click="router.push('/')"
-          class="font-extrabold text-xl tracking-tight text-[#6344f5] cursor-pointer"
-        >
-          METS
-        </button>
-        <span class="w-px h-5 bg-gray-300" aria-hidden="true"></span>
-        <span class="text-sm text-gray-500">Innovation playground</span>
-      </div>
-    </header>
+    <Header max-width="max-w-6xl" />
 
     <!-- Stage Header -->
     <section class="max-w-6xl w-full mx-auto px-6 pt-10 pb-6">
