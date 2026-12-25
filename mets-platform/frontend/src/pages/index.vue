@@ -1,14 +1,61 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed , onMounted} from 'vue'
 import { useRouter } from 'vue-router'
-import { onMounted } from 'vue'
 import { useSession } from '../composables/useSession'
 import Header from '../components/Header.vue'
 import StageCard from '../components/StageCard.vue'
 
 const router = useRouter()
+const { completedStages, initSession } = useSession()
 
-const { API_BASE, sessionId, completedStages, initSession } = useSession()
+const demoMode = ref(false)
+
+const stages = [
+  {
+    id: 'model',
+    step: 1,
+    badge: 'M',
+    badgeClass: 'bg-indigo-100 text-indigo-700',
+    label: 'STAGE 01',
+    title: 'Model',
+    description: 'Define the starting product or system as a structured matter-element model.',
+    route: '/model',
+    cta: 'Start Model',
+  },
+  {
+    id: 'extension',
+    step: 2,
+    badge: 'E',
+    badgeClass: 'bg-sky-100 text-sky-700',
+    label: 'STAGE 02',
+    title: 'Extension',
+    description: 'Expand attributes, functions, and relations to build your element bank.',
+    route: '/extension',
+    cta: 'Open Extension',
+  },
+  {
+    id: 'transformation',
+    step: 3,
+    badge: 'T',
+    badgeClass: 'bg-violet-100 text-violet-700',
+    label: 'STAGE 03',
+    title: 'Transformation',
+    description: 'Combine elements and apply extension rules to generate new concepts.',
+    route: '/transformation',
+    cta: 'Open Transformation',
+  },
+  {
+    id: 'selection',
+    step: 4,
+    badge: 'S',
+    badgeClass: 'bg-emerald-100 text-emerald-700',
+    label: 'STAGE 04',
+    title: 'Selection',
+    description: 'Score concepts against weighted criteria and lock in your final design.',
+    route: '/selection',
+    cta: 'Open Selection',
+  },
+]
 
 onMounted(async () => {
   await initSession()
