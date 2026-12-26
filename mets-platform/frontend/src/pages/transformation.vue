@@ -96,7 +96,7 @@ const typeBadgeClass = (type) => {
 
 const applyTransformation = async () => {
   if (selectedElements.value.length === 0) return
-  const res = await fetch(`${API_BASE}/sessions/${sessionId}/stage3/concepts`, {
+  const res = await fetch(`${API_BASE}/sessions/${sessionId.value}/stage3/concepts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

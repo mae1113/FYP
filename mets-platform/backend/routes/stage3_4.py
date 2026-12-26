@@ -1,64 +1,7 @@
 import os
-from flask import Blueprint, request, jsonify
-import uuid
+from flask import Blueprint, request, jsonify, session
 from datetime import datetime
-from store import get_session
-
-# Shared in-memory store (later replace functions with PostgreSQL queries)
-SESSIONS = {
-    "demo": {
-        "sessionId": "demo",
-        "createdAt": "2026-12-25T00:00:00Z",
-        "stage1_model": None,
-        "stage2_elements": [
-            {"id": "el-1", "type": "Matter", "title": "Recycled PETG", "description": "Renewable material"},
-            {"id": "el-2", "type": "Affair", "title": "Fold to store", "description": "Space-saving action"},
-            {"id": "el-3", "type": "Relation", "title": "Hinged connection", "description": "Fixed rotation point"},
-            {"id": "el-4", "type": "Matter", "title": "Magnetic insert", "description": "Snaps into position"},
-        ],
-        "stage3_concepts": [
-            {
-                "id": "c-1",
-                "title": "Fold-flat caddy",
-                "rule": "Substitution",
-                "elements": ["Recycled PETG", "Fold to store", "Hinged connection"],
-                "summary": "A collapsible desk organizer that folds flat when not in use.",
-                "scores": {"feasibility": 4, "novelty": 4, "impact": 5},
-            }
-        ],
-        "stage4_selection": None,
-    }
-}
-
-
-def create_session() -> dict:
-    session_id = f"mets-{uuid.uuid4().hex[:8]}"
-    SESSIONS[session_id] = {
-        "sessionId": session_id,
-        "createdAt": datetime.utcnow().isoformat() + "Z",
-        "stage1_model": None,
-        "stage2_elements": [],
-        "stage3_concepts": [],
-        "stage4_selection": None,
-    }
-    return SESSIONS[session_id]
-
-
-def get_session(session_id: str) -> dict | None:
-    return SESSIONS.get(session_id)
-
-
-def get_completed_stages(session: dict) -> list[int]:
-    completed = []
-    if session.get("stage1_model"):
-        completed.append(1)
-    if session.get("stage2_elements"):
-        completed.append(2)
-    if session.get("stage3_concepts"):
-        completed.append(3)
-    if session.get("stage4_selection"):
-        completed.append(4)
-    return completed
+from store import get_session, add_concept, save_selection, SCORE_KEYS
 
 stage3_4_bp = Blueprint("stage3_4", __name__, url_prefix="/api")
 
@@ -131,16 +74,14 @@ def stage3_concepts(session_id):
     if not elements or not rule:
         return jsonify({"error": "Both 'elements' and 'rule' are required."}), 400
 
-    concept = {
-        "id": f"c-{uuid.uuid4().hex[:6]}",
-        "title": data.get("title") or f"{rule} concept",
-        "rule": rule,
-        "elements": [e["title"] if isinstance(e, dict) else e for e in elements],
-        "summary": data.get("summary") or f"Created using {rule} on {', '.join(e['title'] if isinstance(e, dict) else e for e in elements)}.",
-        "scores": {"feasibility": 3, "novelty": 3, "impact": 3},
-        "createdAt": datetime.utcnow().isoformat() + "Z",
-    }
-    session["stage3_concepts"].append(concept)
+    titles = [e["title"] if isinstance(e, dict) else e for e in elements]
+    concept = add_concept(
+        session_id,
+        title=data.get("title") or f"{rule} concept",
+        rule=rule,
+        elements=titles,
+        summary=data.get("summary") or f"Created using {rule} on {', '.join(titles)}.",
+    )
     return jsonify({"concept": concept, "count": len(session["stage3_concepts"])}), 201
 
 
@@ -152,28 +93,28 @@ def stage3_concepts(session_id):
 def finalize_selection(session_id):
     """Score concepts, rank them server-side, and save the winning selection."""
     session = get_session(session_id)
-    data = request.get_json() or {}
-    concepts_payload = data.get("concepts", [])
-    notes = data.get("notes", "")
+    if not session:
+        return jsonify({"error": "Session not found"}), 404
 
-    if not concepts_payload:
+    data = request.get_json() or {}
+    payload = data.get("concepts", [])
+    if not payload:
         return jsonify({"error": "No concepts provided to evaluate."}), 400
 
+    # Only saved concepts can be ranked; the client supplies just the scores.
+    saved = {c["id"]: c for c in session["stage3_concepts"]}
     ranked = []
-    for item in concepts_payload:
-        scores = item.get("scores", {})
-        total = calculate_weighted_score(scores)
-        ranked.append({**item, "totalScore": total})
+    for item in payload:
+        concept = saved.get(item.get("id"))
+        if not concept:
+            return jsonify({"error": f"Unknown concept: {item.get('id')}"}), 400
+        scores = {**concept["scores"], **item.get("scores", {})}
+        if any(type(scores[k]) is not int or not 0 <= scores[k] <= 5 for k in SCORE_KEYS):
+            return jsonify({"error": "Scores must be whole numbers from 0 to 5."}), 400
+        ranked.append({**concept, "scores": scores, "totalScore": calculate_weighted_score(scores)})
 
-    ranked.sort(key=lambda x: x["totalScore"], reverse=True)
-    winner = ranked[0]
-
-    session["stage3_concepts"] = ranked
-    session["stage4_selection"] = {
-        "winningConceptId": winner["id"],
-        "winningConcept": winner,
-        "notes": notes,
-        "savedAt": datetime.utcnow().isoformat() + "Z",
-    }
-
-    return jsonify({"selection": session["stage4_selection"], "ranked": ranked}), 200
+    ranked.sort(key=lambda c: c["totalScore"], reverse=True)
+    save_selection(session_id, ranked, data.get("notes", ""))
+    selection = get_session(session_id)["stage4_selection"]
+    selection["winningConcept"] = ranked[0]
+    return jsonify({"selection": selection, "ranked": ranked}), 200
